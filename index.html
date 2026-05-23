@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Calendarr — Smart Scheduling</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Playfair+Display:wght@700&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:       #080A10;
+      --surface:  #0F1117;
+      --card:     #1A1F2E;
+      --border:   rgba(255,255,255,0.07);
+      --accent:   #6EE7B7;
+      --indigo:   #818CF8;
+      --rose:     #FCA5A5;
+      --amber:    #FCD34D;
+      --text:     #E2E8F0;
+      --muted:    #94A3B8;
+      --dim:      #475569;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* ── BACKGROUND GRID ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(110,231,183,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(110,231,183,0.03) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+
+    /* ── GLOW ORBS ── */
+    body::after {
+      content: '';
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background:
+        radial-gradient(ellipse 600px 400px at 10% 20%, rgba(110,231,183,0.04) 0%, transparent 70%),
+        radial-gradient(ellipse 500px 400px at 90% 80%, rgba(129,140,248,0.04) 0%, transparent 70%);
+    }
+
+    /* ── NAVBAR ── */
+    nav {
+      position: sticky; top: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 2.5rem; height: 64px;
+      background: rgba(15,17,23,0.85);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      display: flex; align-items: center; gap: 0.65rem;
+      text-decoration: none;
+    }
+    .logo-icon {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), #3B82F6);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 17px;
+      box-shadow: 0 0 20px rgba(110,231,183,0.25);
+    }
+    .logo-text {
+      font-size: 1.05rem; font-weight: 700; color: #F1F5F9;
+      letter-spacing: -0.02em;
+    }
+    .logo-text span { color: var(--accent); }
+
+    .nav-month {
+      font-size: 0.95rem; font-weight: 600; color: #CBD5E1;
+      letter-spacing: 0.01em;
+    }
+
+    .view-switcher {
+      display: flex; gap: 4px;
+      background: #1E2130; border-radius: 9px;
+      padding: 4px; border: 1px solid rgba(255,255,255,0.06);
+    }
+    .view-btn {
+      padding: 5px 16px; border-radius: 6px; border: none;
+      cursor: pointer; font-size: 0.78rem; font-weight: 600;
+      font-family: 'DM Sans', sans-serif;
+      color: var(--muted); background: transparent;
+      transition: all 0.15s ease;
+    }
+    .view-btn:hover { color: #CBD5E1; }
+    .view-btn.active {
+      background: var(--accent); color: #0F1117;
+    }
+
+    /* ── SUB-TOOLBAR ── */
+    .toolbar {
+      display: flex; align-items: center; gap: 0.75rem;
+      padding: 0.8rem 2.5rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: relative; z-index: 1;
+    }
+    .toolbar-btn {
+      padding: 5px 14px; border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: transparent; color: var(--muted);
+      font-size: 0.78rem; font-weight: 600;
+      cursor: pointer; font-family: 'DM Sans', sans-serif;
+      transition: all 0.15s;
+    }
+    .toolbar-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .nav-arrow {
+      width: 30px; height: 30px; border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: transparent; color: var(--muted);
+      cursor: pointer; font-size: 1rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.15s;
+    }
+    .nav-arrow:hover { background: rgba(255,255,255,0.06); color: var(--text); }
+
+    .toolbar-title {
+      font-size: 0.95rem; font-weight: 700; color: #F1F5F9;
+      margin-left: 4px;
+    }
+
+    /* ── MAIN BODY ── */
+    .main {
+      display: flex; flex: 1; overflow: hidden;
+      position: relative; z-index: 1;
+    }
+
+    /* ── CALENDAR AREA ── */
+    .cal-area {
+      flex: 1; display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── MONTH VIEW ── */
+    .month-view {
+      flex: 1; padding: 1.25rem;
+      display: flex; flex-direction: column; gap: 0.85rem;
+      overflow: auto;
+    }
+    .day-headers {
+      display: grid; grid-template-columns: repeat(7,1fr); gap: 6px;
+    }
+    .day-header {
+      text-align: center; font-size: 0.7rem; font-weight: 700;
+      letter-spacing: 0.09em; color: var(--dim);
+      text-transform: uppercase; padding: 4px 0;
+    }
+    .day-grid {
+      display: grid; grid-template-columns: repeat(7,1fr);
+      gap: 6px; flex: 1;
+    }
+    .day-cell {
+      min-height: 88px; border-radius: 10px; padding: 8px;
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,0.05);
+      cursor: pointer; transition: all 0.15s;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .day-cell.empty { background: transparent; border-color: transparent; cursor: default; }
+    .day-cell:not(.empty):hover { background: rgba(110,231,183,0.06); border-color: rgba(110,231,183,0.2); }
+    .day-cell.today { border: 1.5px solid rgba(110,231,183,0.45) !important; }
+    .day-cell.selected { background: rgba(110,231,183,0.1) !important; border: 1.5px solid var(--accent) !important; }
+
+    .day-num {
+      font-size: 0.8rem; font-weight: 500; color: #CBD5E1;
+      width: 24px; height: 24px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .day-num.is-today {
+      background: rgba(110,231,183,0.15);
+      color: var(--accent); font-weight: 700;
+    }
+    .day-num.is-selected { color: #A7F3D0; }
+
+    .event-pill {
+      font-size: 0.67rem; padding: 2px 6px; border-radius: 4px;
+      font-weight: 600; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    .more-events { font-size: 0.63rem; color: #64748B; }
+
+    /* ── WEEK VIEW ── */
+    .week-view {
+      flex: 1; padding: 1.25rem; overflow: auto;
+    }
+    .week-grid {
+      display: grid; grid-template-columns: repeat(7,1fr); gap: 8px;
+    }
+    .week-col {
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,0.05);
+      border-radius: 10px; padding: 0.75rem; min-height: 180px;
+    }
+    .week-col.today-col { border: 1.5px solid var(--accent); }
+    .week-day-label {
+      font-size: 0.68rem; color: var(--dim);
+      text-transform: uppercase; letter-spacing: 0.06em;
+      text-align: center;
+    }
+    .week-day-num {
+      font-size: 1.2rem; font-weight: 700; color: #CBD5E1;
+      width: 34px; height: 34px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      margin: 4px auto 8px;
+    }
+    .week-day-num.today-num {
+      background: rgba(110,231,183,0.15);
+      color: var(--accent);
+    }
+    .week-event {
+      font-size: 0.7rem; padding: 4px 6px; border-radius: 5px;
+      margin-bottom: 4px; font-weight: 600;
+    }
+    .week-event-time { opacity: 0.9; }
+    .week-event-title { color: #CBD5E1; font-weight: 500; margin-top: 1px; }
+
+    /* ── DAY VIEW ── */
+    .day-view {
+      flex: 1; padding: 1.25rem; overflow: auto;
+    }
+    .day-view-inner {
+      max-width: 600px; margin: 0 auto;
+    }
+    .hour-row {
+      display: flex; gap: 1rem; align-items: flex-start;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .hour-label {
+      font-size: 0.76rem; color: var(--dim);
+      width: 50px; flex-shrink: 0; padding-top: 2px;
+    }
+    .hour-slot {
+      flex: 1; height: 38px; border-radius: 6px;
+      background: rgba(255,255,255,0.02);
+      border: 1px dashed rgba(255,255,255,0.05);
+    }
+    .hour-event {
+      flex: 1; border-radius: 8px; padding: 0.6rem 1rem;
+      border-left-width: 3px; border-left-style: solid;
+    }
+    .hour-event-title { font-size: 0.85rem; font-weight: 700; }
+    .hour-event-meta { font-size: 0.72rem; color: #64748B; margin-top: 2px; }
+
+    /* ── EVENT PANEL SIDEBAR ── */
+    .sidebar {
+      width: 230px; flex-shrink: 0;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      padding: 1.25rem 1rem;
+      display: flex; flex-direction: column; gap: 1rem;
+      overflow-y: auto;
+    }
+    .sidebar-label {
+      font-size: 0.68rem; font-weight: 700;
+      letter-spacing: 0.1em; color: var(--dim);
+      text-transform: uppercase; margin-bottom: 4px;
+    }
+    .sidebar-date {
+      font-size: 0.95rem; font-weight: 700; color: #CBD5E1;
+    }
+    .sidebar-empty {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      color: #334155; font-size: 0.78rem;
+      text-align: center; gap: 8px;
+    }
+    .sidebar-empty span { font-size: 28px; }
+    .ev-card {
+      border-radius: 8px; padding: 0.65rem 0.85rem;
+      margin-bottom: 8px;
+    }
+    .ev-card-time { font-size: 0.72rem; font-weight: 700; margin-bottom: 3px; }
+    .ev-card-title { font-size: 0.82rem; color: #CBD5E1; font-weight: 600; }
+
+    .legend { margin-top: auto; }
+    .legend-title {
+      font-size: 0.66rem; color: #334155; margin-bottom: 8px;
+      font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+    }
+    .legend-item {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
+    }
+    .legend-dot {
+      width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0;
+    }
+    .legend-text { font-size: 0.74rem; color: #64748B; }
+
+    /* ── FADE-IN ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in { animation: fadeUp 0.25s ease forwards; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 768px) {
+      nav { padding: 0 1rem; }
+      .nav-month { display: none; }
+      .toolbar { padding: 0.75rem 1rem; }
+      .sidebar { display: none; }
+      .month-view { padding: 0.75rem; }
+      .week-view { padding: 0.75rem; }
+      .week-grid { grid-template-columns: repeat(3,1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── NAVBAR ── -->
+<nav>
+  <a class="logo" href="#">
+    <div class="logo-icon">📅</div>
+    <span class="logo-text">Cal<span>endarr</span></span>
+  </a>
+  <span class="nav-month" id="navMonth"></span>
+  <div class="view-switcher">
+    <button class="view-btn active" onclick="switchView('Month')">Month</button>
+    <button class="view-btn"        onclick="switchView('Week')">Week</button>
+    <button class="view-btn"        onclick="switchView('Day')">Day</button>
+  </div>
+</nav>
+
+<!-- ── TOOLBAR ── -->
+<div class="toolbar">
+  <button class="toolbar-btn" onclick="goToday()">Today</button>
+  <button class="nav-arrow"   onclick="prev()">‹</button>
+  <button class="nav-arrow"   onclick="next()">›</button>
+  <span class="toolbar-title" id="toolbarTitle"></span>
+</div>
+
+<!-- ── BODY ── -->
+<div class="main">
+  <div class="cal-area" id="calArea"></div>
+  <div class="sidebar" id="sidebar"></div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────
+const DAYS   = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const MONTHS = ["January","February","March","April","May","June",
+                "July","August","September","October","November","December"];
+
+const sampleEvents = {
+  3:  [{ id:1, title:"Team Standup",    color:"#6EE7B7", time:"09:00" }],
+  7:  [{ id:2, title:"Design Review",   color:"#818CF8", time:"14:00" },
+       { id:3, title:"Lunch w/ Client", color:"#FCA5A5", time:"12:30" }],
+  12: [{ id:4, title:"Release v2.0",    color:"#FCD34D", time:"10:00" }],
+  15: [{ id:5, title:"Sprint Planning", color:"#6EE7B7", time:"09:30" }],
+  19: [{ id:6, title:"Code Review",     color:"#818CF8", time:"15:00" }],
+  23: [{ id:7, title:"Product Demo",    color:"#FCA5A5", time:"11:00" }],
+  28: [{ id:8, title:"Monthly Retro",   color:"#FCD34D", time:"16:00" }],
+};
+
+// ── STATE ─────────────────────────────────
+let currentDate = new Date();
+let view        = "Month";
+let selectedDay = null;
+
+// ── HELPERS ───────────────────────────────
+function getDaysInMonth(y, m)  { return new Date(y, m+1, 0).getDate(); }
+function getFirstDay(y, m)     { return new Date(y, m, 1).getDay(); }
+
+function formatHour(h) {
+  const ampm = h >= 12 ? "PM" : "AM";
+  const disp = h > 12 ? h - 12 : h;
+  return `${disp}:00 ${ampm}`;
+}
+
+// ── RENDER HEADER ─────────────────────────
+function renderHeader() {
+  const label = `${MONTHS[currentDate.getMonth()]} ${currentDate.getFullYear()}`;
+  document.getElementById("navMonth").textContent = label;
+  document.getElementById("toolbarTitle").textContent = label;
+
+  document.querySelectorAll(".view-btn").forEach(b => {
+    b.classList.toggle("active", b.textContent === view);
+  });
+}
+
+// ── MONTH VIEW ────────────────────────────
+function renderMonth() {
+  const y = currentDate.getFullYear();
+  const m = currentDate.getMonth();
+  const daysInMonth = getDaysInMonth(y, m);
+  const firstDay    = getFirstDay(y, m);
+  const today       = new Date();
+  const isCurMonth  = today.getFullYear() === y && today.getMonth() === m;
+
+  let html = `<div class="month-view fade-in">
+    <div class="day-headers">
+      ${DAYS.map(d => `<div class="day-header">${d}</div>`).join('')}
+    </div>
+    <div class="day-grid">`;
+
+  for (let i = 0; i < firstDay; i++) {
+    html += `<div class="day-cell empty"></div>`;
+  }
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const isToday    = isCurMonth && day === today.getDate();
+    const isSelected = day === selectedDay;
+    const events     = sampleEvents[day] || [];
+
+    let cls = "day-cell";
+    if (isToday)    cls += " today";
+    if (isSelected) cls += " selected";
+
+    let numCls = "day-num";
+    if (isToday)    numCls += " is-today";
+    if (isSelected) numCls += " is-selected";
+
+    let eventsHtml = events.slice(0,2).map(ev =>
+      `<div class="event-pill" style="background:${ev.color}22;color:${ev.color}">${ev.title}</div>`
+    ).join('');
+
+    if (events.length > 2) eventsHtml += `<div class="more-events">+${events.length - 2} more</div>`;
+
+    html += `<div class="${cls}" onclick="selectDay(${day})">
+      <span class="${numCls}">${day}</span>
+      ${eventsHtml}
+    </div>`;
+  }
+
+  html += `</div></div>`;
+  document.getElementById("calArea").innerHTML = html;
+  renderSidebar();
+}
+
+// ── WEEK VIEW ─────────────────────────────
+function renderWeek() {
+  const start = new Date(currentDate);
+  start.setDate(currentDate.getDate() - currentDate.getDay());
+  const today = new Date();
+
+  let html = `<div class="week-view fade-in"><div class="week-grid">`;
+
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    const isToday  = d.toDateString() === today.toDateString();
+    const events   = sampleEvents[d.getDate()] || [];
+
+    let evHtml = events.map(ev =>
+      `<div class="week-event" style="background:${ev.color}1A">
+        <div class="week-event-time" style="color:${ev.color}">${ev.time}</div>
+        <div class="week-event-title">${ev.title}</div>
+      </div>`
+    ).join('');
+
+    html += `<div class="week-col${isToday ? ' today-col' : ''}">
+      <div class="week-day-label">${DAYS[i]}</div>
+      <div class="week-day-num${isToday ? ' today-num' : ''}">${d.getDate()}</div>
+      ${evHtml}
+    </div>`;
+  }
+
+  html += `</div></div>`;
+  document.getElementById("calArea").innerHTML = html;
+  document.getElementById("sidebar").innerHTML = '';
+}
+
+// ── DAY VIEW ──────────────────────────────
+function renderDay() {
+  const hours  = Array.from({ length: 12 }, (_, i) => i + 8);
+  const events = sampleEvents[currentDate.getDate()] || [];
+
+  let html = `<div class="day-view fade-in"><div class="day-view-inner">`;
+
+  hours.forEach(h => {
+    const ev = events.find(e => parseInt(e.time) === h);
+    html += `<div class="hour-row">
+      <span class="hour-label">${formatHour(h)}</span>`;
+
+    if (ev) {
+      html += `<div class="hour-event"
+        style="background:${ev.color}18;border-color:${ev.color}44;border-left-color:${ev.color}">
+        <div class="hour-event-title" style="color:${ev.color}">${ev.title}</div>
+        <div class="hour-event-meta">${ev.time} · 1 hour</div>
+      </div>`;
+    } else {
+      html += `<div class="hour-slot"></div>`;
+    }
+
+    html += `</div>`;
+  });
+
+  html += `</div></div>`;
+  document.getElementById("calArea").innerHTML = html;
+  document.getElementById("sidebar").innerHTML = '';
+}
+
+// ── SIDEBAR ───────────────────────────────
+function renderSidebar() {
+  const events = selectedDay ? (sampleEvents[selectedDay] || []) : [];
+  const label  = selectedDay ? `${MONTHS[currentDate.getMonth()]} ${selectedDay}` : "Select a day";
+
+  let evHtml = events.length === 0
+    ? `<div class="sidebar-empty"><span>🗓️</span>No events today</div>`
+    : events.map(ev =>
+        `<div class="ev-card" style="background:${ev.color}14;border:1px solid ${ev.color}33">
+          <div class="ev-card-time" style="color:${ev.color}">${ev.time}</div>
+          <div class="ev-card-title">${ev.title}</div>
+        </div>`
+      ).join('');
+
+  const legendItems = [
+    { color: "#6EE7B7", label: "Meeting"  },
+    { color: "#818CF8", label: "Review"   },
+    { color: "#FCA5A5", label: "Personal" },
+    { color: "#FCD34D", label: "Deadline" },
+  ];
+
+  document.getElementById("sidebar").innerHTML = `
+    <div>
+      <div class="sidebar-label">Events</div>
+      <div class="sidebar-date">${label}</div>
+    </div>
+    ${evHtml}
+    <div class="legend">
+      <div class="legend-title">Legend</div>
+      ${legendItems.map(l => `
+        <div class="legend-item">
+          <div class="legend-dot" style="background:${l.color}"></div>
+          <span class="legend-text">${l.label}</span>
+        </div>`).join('')}
+    </div>`;
+}
+
+// ── ACTIONS ───────────────────────────────
+function switchView(v) {
+  view = v;
+  render();
+}
+
+function selectDay(day) {
+  selectedDay = day;
+  render();
+}
+
+function prev() {
+  if (view === "Month") {
+    currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1);
+  } else if (view === "Week") {
+    currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate() - 7);
+  } else {
+    currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate() - 1);
+  }
+  selectedDay = null;
+  render();
+}
+
+function next() {
+  if (view === "Month") {
+    currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1);
+  } else if (view === "Week") {
+    currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate() + 7);
+  } else {
+    currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate() + 1);
+  }
+  selectedDay = null;
+  render();
+}
+
+function goToday() {
+  currentDate = new Date();
+  selectedDay = new Date().getDate();
+  render();
+}
+
+// ── MAIN RENDER ───────────────────────────
+function render() {
+  renderHeader();
+  if (view === "Month") renderMonth();
+  else if (view === "Week") renderWeek();
+  else renderDay();
+}
+
+// ── INIT ──────────────────────────────────
+render();
+</script>
+</body>
+</html>
