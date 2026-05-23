@@ -1,6 +1,6 @@
 # 📅 Calendarr — Smart Scheduling Website
 
-A clean, dark-themed calendar web application built with pure HTML, CSS, and JavaScript. No frameworks or dependencies required — just open and go.
+A clean, dark-themed calendar web application built with pure HTML, CSS, and JavaScript. No frameworks or dependencies required — just open and go. https://gajanansagadevan.github.io/Calendar/
 
 ---
 
